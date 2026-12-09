@@ -6,6 +6,11 @@
 - 節の見出しは `## <版> — <日付>` (`## 0.1.0 — 2026-12-09`)。tag は `v<版>`、試しに流す rc は `v<版>-rc.<n>`
 - 項目は太字の 1 文で始め、1 項目を 1 行に書く (GitHub の Release の本文は、改行をそのまま改行として出す)
 
+## 0.1.1 — 2026-12-09
+
+- **Windows でも lock する。** 同じ会話への `cc-pages link` が同時に来ても、片方の書き込みが消えず、会話のディレクトリも割れない (`LockFileEx`)。
+- **arm64 の exe の build 情報に `+dirty` が付かない。** Release の zip を作るとき、先に作った amd64 の zip が作業ツリーに残ったまま arm64 を build していた (`--version` の版は変わらない)。
+
 ## 0.1.0 — 2026-12-09
 
 - **最初の Release。** Windows の `cc-pages.exe` を zip で配る (`cc-pages-windows-amd64.zip`・`cc-pages-windows-arm64.zip` と、それぞれの `.sha256`)。Linux・macOS はこれまでどおり Go で build する。
