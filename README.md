@@ -163,10 +163,13 @@ Windows では Go を入れずに、GitHub の [Release](https://github.com/poll
 
 設定ファイルとデータの置き場所は Linux と同じく、ホーム (`%USERPROFILE%`) の下になる
 (「設定」の `~` が `%USERPROFILE%`)。port を変えるなら
-`%USERPROFILE%\.config\cc-pages\config.toml` に `addr` を書く。Windows のパスを書くときは
-一重引用符で囲む (TOML の二重引用符の中では `\` が escape になる)。
+`%USERPROFILE%\.config\cc-pages\config.toml` に `addr` を書く。
 
     addr = "127.0.0.1:7777"
+
+データ root (`root`) のように Windows のパスを書くときは、一重引用符で囲む (TOML の
+二重引用符の中では `\` が escape になる)。
+
     root = 'D:\cc-pages'
 
 新しい版を入れるときは、`cc-pages serve` を止めてから `cc-pages.exe` を置き換える
