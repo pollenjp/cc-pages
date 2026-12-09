@@ -177,7 +177,8 @@ Windows では Go を入れずに、GitHub の [Release](https://github.com/poll
 (「Claude Code に使わせる」)。
 
 同じ会話に `cc-pages link` が同時に来ても、Linux・macOS と同じく lock を取って 1 つずつ
-書く (`LockFileEx`)。v0.1.0 の exe はまだ lock しないので、片方の書き込みが消えうる。
+書く (`LockFileEx`)。Windows の exe が lock するのは v0.1.1 からで、v0.1.0 の exe では
+片方の書き込みが消えうる。
 
 ## e2e
 
