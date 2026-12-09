@@ -23,6 +23,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
@@ -40,3 +42,26 @@ jobs:
 
       - run: go vet ./...
       - run: go test ./...
+
+  # Windows で単体を流し、exe が build できて起きることを見る。Windows の利用者は Release の
+  # exe を使う (release.yml が Linux から cross build し、Windows の runner で確かめる)。
+  # gofmt は上の job だけで見る (結果は OS で変わらない)。
+  #
+  # 1 つの step に native のコマンドを 1 つだけ書く。pwsh の step は途中のコマンドが落ちても
+  # 止まらず、最後のコマンドの終了コードだけで成否が決まる。
+  test-windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+
+      - run: go vet ./...
+      - run: go test ./...
+      - run: go build -o cc-pages.exe .
+      - run: ./cc-pages.exe --version
