@@ -35,8 +35,10 @@ epoch=${SOURCE_DATE_EPOCH:-$(git -C "${root}" log -1 --format=%ct)}
 work=$(mktemp -d)
 trap 'rm -rf -- "${work}"' EXIT
 
+# 先に両方の exe を build してから zip を出す。出す先が作業ツリーの中 (release.yml の dist) だと、
+# 先に出した zip が git の追跡の外のファイルになり、後の build の build 情報に
+# vcs.modified=true (版に +dirty) が残るため。
 for arch in amd64 arm64; do
-  name="cc-pages-windows-${arch}.zip"
   mkdir -- "${work}/${arch}"
   (
     cd -- "${root}"
@@ -44,6 +46,10 @@ for arch in amd64 arm64; do
       go build -trimpath -ldflags "-s -w -X main.version=${version}" -o "${work}/${arch}/cc-pages.exe" .
   )
   touch -d "@${epoch}" -- "${work}/${arch}/cc-pages.exe"
+done
+
+for arch in amd64 arm64; do
+  name="cc-pages-windows-${arch}.zip"
   rm -f -- "${dist_dir}/${name}"
   (cd -- "${work}/${arch}" && TZ=UTC zip -q -X "${dist_dir}/${name}" cc-pages.exe)
   # 名前だけを書く (パスごと渡すと .sha256 にパスが入り、落とした先で突き合わせられない)
