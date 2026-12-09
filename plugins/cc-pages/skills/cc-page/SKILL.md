@@ -43,6 +43,7 @@ cc-pages new --session "$CLAUDE_CODE_SESSION_ID" \
 **`new` が `flag provided but not defined` や `不明なサブコマンド` で失敗したら、cc-pages の
 binary がこの skill より古い。** ページは諦めてターミナルで答え、最後に「cc-pages の binary が
 この skill より古いので、pull して build し直すと cc-page が使える」と 1 行だけ添える。
+Windows では「pull して build し直す」を「新しい Release の exe に入れ替える」にする。
 手順 3 の `status` が同じ理由で失敗したときは、ページの URL を返したうえで同じ 1 行を添える。
 
 ### 2. `dir/index.html` を書く
