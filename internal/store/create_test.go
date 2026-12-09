@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 	"time"
 )
@@ -167,26 +168,17 @@ func TestCreatePageRejectsBadMode(t *testing.T) {
 }
 
 func TestPermissions(t *testing.T) {
+	if !unixPerms {
+		t.Skip("Windows には Unix の権限ビットが無い (perm_test.go の unixPerms)")
+	}
 	root := t.TempDir()
 	in := NewPageInput{SessionID: "409bfd08-aaaa", Title: "T"}
 	got, err := CreatePage(root, "http://localhost:7777", fixedTime(), in)
 	if err != nil {
 		t.Fatal(err)
 	}
-	fi, err := os.Stat(filepath.Join(root, "sessions"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if perm := fi.Mode().Perm(); perm != 0o700 {
-		t.Errorf("sessions のパーミッション = %o, want 700", perm)
-	}
-	fj, err := os.Stat(filepath.Join(got.Dir, "page.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if perm := fj.Mode().Perm(); perm != 0o600 {
-		t.Errorf("page.json のパーミッション = %o, want 600", perm)
-	}
+	checkPerm(t, filepath.Join(root, "sessions"), 0o700)
+	checkPerm(t, filepath.Join(got.Dir, "page.json"), 0o600)
 }
 
 func TestNewPageResultIsValidJSON(t *testing.T) {
@@ -325,6 +317,11 @@ func TestFindSessionDir(t *testing.T) {
 // 読んだ findOrMakeSessionDir が空の JSON を見て「知らない会話」と取り違え、
 // 会話のディレクトリを 2 つに割ってしまう。一時ファイルから rename で入れ替えれば、
 // 開いていた読み手は前のファイルを読み続ける。
+//
+// Windows では、読み手が開いている間は入れ替えられない (Go の os.Open は FILE_SHARE_DELETE を
+// 付けずに開く)。書く側は読み手が閉じるまで rename を試し直す (rename_windows.go) ので、
+// 書き込みは裏で走らせ、読み終えて閉じてから終わりを待つ。読み手が前の中身を丸ごと読める
+// ことは同じ。
 func TestWriteSessionKeepsOldContentForOpenReaders(t *testing.T) {
 	dir := t.TempDir()
 	if err := WriteSession(dir, Session{Schema: SchemaVersion, SessionID: "old", Dir: "d"}); err != nil {
@@ -336,8 +333,16 @@ func TestWriteSessionKeepsOldContentForOpenReaders(t *testing.T) {
 	}
 	defer f.Close()
 
-	if err := WriteSession(dir, Session{Schema: SchemaVersion, SessionID: "new", Dir: "d"}); err != nil {
-		t.Fatal(err)
+	written := make(chan error, 1)
+	go func() {
+		written <- WriteSession(dir, Session{Schema: SchemaVersion, SessionID: "new", Dir: "d"})
+	}()
+	if runtime.GOOS != "windows" {
+		// 入れ替わってから読む。開いていた読み手は前のファイルを読み続ける
+		if err := <-written; err != nil {
+			t.Fatal(err)
+		}
+		written = nil
 	}
 
 	var s Session
@@ -346,6 +351,20 @@ func TestWriteSessionKeepsOldContentForOpenReaders(t *testing.T) {
 	}
 	if s.SessionID != "old" {
 		t.Errorf("開いていた読み手が見た session_id = %q, want old", s.SessionID)
+	}
+	if err := f.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if written != nil {
+		// Windows: 読み手が閉じたので、試し直している rename が通る
+		select {
+		case err := <-written:
+			if err != nil {
+				t.Fatalf("読み手が閉じた後も書けない: %v", err)
+			}
+		case <-time.After(10 * time.Second):
+			t.Fatal("読み手が閉じた後も書き終わらない")
+		}
 	}
 	if got, err := ReadSession(dir); err != nil || got.SessionID != "new" {
 		t.Errorf("書いた後の ReadSession = %+v, %v, want new", got, err)
@@ -357,11 +376,5 @@ func TestWriteSessionKeepsOldContentForOpenReaders(t *testing.T) {
 	if len(ents) != 1 {
 		t.Errorf("session.json 以外のファイルが残った: %d 個", len(ents))
 	}
-	fi, err := os.Stat(filepath.Join(dir, SessionFileName))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if perm := fi.Mode().Perm(); perm != 0o600 {
-		t.Errorf("session.json のパーミッション = %o, want 600", perm)
-	}
+	checkPerm(t, filepath.Join(dir, SessionFileName), 0o600)
 }

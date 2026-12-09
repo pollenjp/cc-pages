@@ -36,13 +36,7 @@ func TestStatusRoundTrip(t *testing.T) {
 	if !got.UpdatedAt.Equal(fixedTime()) {
 		t.Errorf("UpdatedAt = %v, want %v", got.UpdatedAt, fixedTime())
 	}
-	fi, err := os.Stat(filepath.Join(dir, StatusFileName))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if perm := fi.Mode().Perm(); perm != 0o600 {
-		t.Errorf("status.json のパーミッション = %o, want 600", perm)
-	}
+	checkPerm(t, filepath.Join(dir, StatusFileName), 0o600)
 }
 
 func TestReadStatusMissing(t *testing.T) {

@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -289,11 +290,14 @@ func TestAssetsDoNotFollowSymlinksOutside(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := os.Symlink(pageJSON, filepath.Join(assetsDir, "link-rel")); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Symlink(outsideFile, filepath.Join(assetsDir, "link-abs")); err != nil {
-		t.Fatal(err)
+	for link, target := range map[string]string{"link-rel": pageJSON, "link-abs": outsideFile} {
+		if err := os.Symlink(target, filepath.Join(assetsDir, link)); err != nil {
+			// Windows で symlink を作るには、開発者モードか管理者の権限が要る
+			if runtime.GOOS == "windows" {
+				t.Skipf("symlink を作れない: %v", err)
+			}
+			t.Fatal(err)
+		}
 	}
 
 	ix := index.New()

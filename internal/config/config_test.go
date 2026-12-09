@@ -2,6 +2,7 @@ package config
 
 import (
 	"os"
+	"path/filepath"
 	"testing"
 )
 
@@ -23,8 +24,9 @@ func TestLoadDefaults(t *testing.T) {
 	if got.Addr != "127.0.0.1:7777" {
 		t.Errorf("Addr = %q, want 127.0.0.1:7777", got.Addr)
 	}
-	if got.Root != "/home/u/.local/share/cc-pages" {
-		t.Errorf("Root = %q, want /home/u/.local/share/cc-pages", got.Root)
+	// 区切りは OS のもの (Windows なら \home\u\.local\share\cc-pages)
+	if want := filepath.Join("/home/u", ".local", "share", "cc-pages"); got.Root != want {
+		t.Errorf("Root = %q, want %q", got.Root, want)
 	}
 }
 

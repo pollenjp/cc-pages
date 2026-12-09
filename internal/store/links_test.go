@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -55,13 +56,7 @@ func TestLinksRoundTrip(t *testing.T) {
 		t.Errorf("Links[1] = %+v", b)
 	}
 
-	fi, err := os.Stat(filepath.Join(dir, LinksFileName))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if perm := fi.Mode().Perm(); perm != 0o600 {
-		t.Errorf("links.json のパーミッション = %o, want 600", perm)
-	}
+	checkPerm(t, filepath.Join(dir, LinksFileName), 0o600)
 	// 一時ファイルに書いて rename するので、書き終えたら links.json だけが残る
 	ents, err := os.ReadDir(dir)
 	if err != nil {
@@ -563,6 +558,11 @@ func TestAddLinksReusesSessionDirOfPages(t *testing.T) {
 // 消えないことを確かめる。まだディレクトリの無い会話への最初の書き込みが重なる
 // 場合も含める (重なると、会話のディレクトリを 2 つ作りうる)。
 func TestAddLinksConcurrent(t *testing.T) {
+	// lock_other.go と同じ条件。そこでは lockFile が lock しないので、重なった書き込みは
+	// 片方が消えうる (README の「Windows で使う」に書いた制限)。lock を足したら外す。
+	if runtime.GOOS != "linux" && runtime.GOOS != "darwin" {
+		t.Skipf("%s では lockFile が lock しない (lock_other.go)", runtime.GOOS)
+	}
 	root := t.TempDir()
 	const workers, each = 20, 5
 	var wg sync.WaitGroup
