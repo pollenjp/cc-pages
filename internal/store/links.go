@@ -405,7 +405,7 @@ func loadLinksForUpdate(dir string, warn func(string)) (Links, error) {
 	if err := json.Unmarshal(b, &l); err == nil {
 		return l, nil
 	}
-	if err := os.Rename(path, path+".broken"); err != nil {
+	if err := renameFile(path, path+".broken"); err != nil {
 		return Links{}, err
 	}
 	warn(fmt.Sprintf("links.json が壊れていたので %s に退けて、空から書き直す", path+".broken"))
