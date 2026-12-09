@@ -176,8 +176,8 @@ Windows では Go を入れずに、GitHub の [Release](https://github.com/poll
 (動いている exe は上書きできない)。Claude Code の plugin の入れ方は Linux と同じ
 (「Claude Code に使わせる」)。
 
-Windows ではまだ lock をしないので、同じ会話に `cc-pages link` が同時に来ると、片方の
-書き込みが消えうる。
+同じ会話に `cc-pages link` が同時に来ても、Linux・macOS と同じく lock を取って 1 つずつ
+書く (`LockFileEx`)。v0.1.0 の exe はまだ lock しないので、片方の書き込みが消えうる。
 
 ## e2e
 
