@@ -2,7 +2,6 @@ package store
 
 import (
 	"encoding/json"
-	"os"
 	"path/filepath"
 	"time"
 )
@@ -30,8 +29,13 @@ type Session struct {
 }
 
 // ReadSession は dir/session.json を読む。
+//
+// session.json は link・new・status がそれぞれ置き換え (共通の lock は無い)、
+// findOrMakeSessionDir はそれを読んで会話のディレクトリを見分ける。Windows で置き換えの
+// 一瞬に当たっても読めるよう、readFile で読む。読めないと、そのディレクトリを別の会話の
+// ものと取り違え、会話のディレクトリを 2 つに割る。
 func ReadSession(dir string) (Session, error) {
-	b, err := os.ReadFile(filepath.Join(dir, SessionFileName))
+	b, err := readFile(filepath.Join(dir, SessionFileName))
 	if err != nil {
 		return Session{}, err
 	}
