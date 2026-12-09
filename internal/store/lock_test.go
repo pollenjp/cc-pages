@@ -13,8 +13,11 @@ import (
 	"time"
 )
 
-// lockWorks は lockFile が lock する OS か。ほかの OS の lockFile は何もしない (lock_other.go)。
-var lockWorks = runtime.GOOS == "linux" || runtime.GOOS == "darwin" || runtime.GOOS == "windows"
+// lockWorks は lockFile が lock する OS か。android と ios は linux・darwin の build tag で
+// flock 版になる。ほかの OS の lockFile は何もしない (lock_other.go)。
+var lockWorks = map[string]bool{
+	"linux": true, "android": true, "darwin": true, "ios": true, "windows": true,
+}[runtime.GOOS]
 
 // skipIfNoLock は、lockFile が lock しない OS でテストを飛ばす。
 func skipIfNoLock(t *testing.T) {
@@ -67,7 +70,11 @@ func TestLockFileAcrossProcesses(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "x.lock")
 
 	// 子は、このテストの binary で TestLockFileHolderProcess だけを流したもの
-	cmd := exec.Command(os.Args[0], "-test.run=^TestLockFileHolderProcess$")
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command(exe, "-test.run=^TestLockFileHolderProcess$")
 	cmd.Env = append(os.Environ(), lockHolderEnv+"="+path)
 	cmd.Stderr = os.Stderr
 	stdin, err := cmd.StdinPipe() // 子は stdin が閉じるまで握る
@@ -117,6 +124,8 @@ func TestLockFileAcrossProcesses(t *testing.T) {
 	if u, err := lockFile(path, 200*time.Millisecond); err == nil {
 		u()
 		t.Fatal("子の process が握っている lock を取れてしまった")
+	} else if !strings.Contains(err.Error(), "のあいだ取れない") {
+		t.Fatalf("lockFile() error = %v, want timeout の error", err)
 	}
 
 	// 待っている間に子が落ちれば、OS が外すので取れる
