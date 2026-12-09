@@ -136,12 +136,12 @@ func readSession(dirPath, dirName string, modTime time.Time) SessionEntry {
 		if !e.IsDir() {
 			continue
 		}
+		pagePath := filepath.Join(dirPath, e.Name())
 		// mtime は中身を読む前に採る。読んだ後に採ると、読んでいる最中に入った
 		// 変更まで「見たことにして」次回の読み直しを取りこぼす。
-		if fi, err := e.Info(); err == nil && fi.ModTime().After(entry.PageModTime) {
-			entry.PageModTime = fi.ModTime()
+		if t := pageDirModTime(pagePath); t.After(entry.PageModTime) {
+			entry.PageModTime = t
 		}
-		pagePath := filepath.Join(dirPath, e.Name())
 		p, err := ReadPage(pagePath)
 		if err != nil {
 			continue // 壊れたページは飛ばす
@@ -187,21 +187,39 @@ func maxPageModTime(dir string) time.Time {
 		if !e.IsDir() {
 			continue
 		}
-		if fi, err := e.Info(); err == nil && fi.ModTime().After(newest) {
-			newest = fi.ModTime()
+		if t := pageDirModTime(filepath.Join(dir, e.Name())); t.After(newest) {
+			newest = t
 		}
 	}
 	return newest
 }
 
+// pageDirModTime はページディレクトリの mtime を返す。読めなければゼロ値。
+//
+// os.ReadDir の DirEntry.Info は使わない。Windows では、その時刻は親ディレクトリの索引に
+// ある写しで、NTFS は遅れて書き換える (FindFirstFile の文書の Remarks)。写しが古いうちに
+// 走査すると、ページに index.html が増えたのを見落とし、写しが追いついた次の走査で何も
+// 変わっていないのに読み直す。os.Lstat はディレクトリそのものの時刻を返す (Linux・macOS の
+// DirEntry.Info も lstat なので、そこでは同じ値)。
+func pageDirModTime(path string) time.Time {
+	fi, err := os.Lstat(path)
+	if err != nil {
+		return time.Time{}
+	}
+	return fi.ModTime()
+}
+
 // dirBytes はディレクトリ配下の合計サイズを返す。読めないものは 0 扱い。
+//
+// 大きさは DirEntry.Info でなく os.Lstat で採る。Windows の列挙が返す大きさは、
+// 時刻と同じく遅れることがある (pageDirModTime)。
 func dirBytes(dir string) int64 {
 	var total int64
-	_ = filepath.WalkDir(dir, func(_ string, d os.DirEntry, err error) error {
+	_ = filepath.WalkDir(dir, func(path string, d os.DirEntry, err error) error {
 		if err != nil || d.IsDir() {
 			return nil
 		}
-		if fi, err := d.Info(); err == nil {
+		if fi, err := os.Lstat(path); err == nil {
 			total += fi.Size()
 		}
 		return nil

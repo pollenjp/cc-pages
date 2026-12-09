@@ -11,7 +11,8 @@ import (
 // os.WriteFile は既存のファイルを切り詰めてから書くので、その間に読んだ側 (serve の
 // 走査や、別の cc-pages の findOrMakeSessionDir) は空や書きかけの JSON を見る。
 // rename は同じファイルシステムの中なら一瞬で入れ替わるので、読む側は前の中身か
-// 新しい中身のどちらかしか見ない。
+// 新しい中身のどちらかしか見ない。Windows では読む側が開いている間は入れ替えられないので、
+// 閉じるまで試し直す (renameFile)。
 //
 // 一時ファイルの名前は "." で始める。Scan はセッション直下のディレクトリだけを
 // ページとして読むので、途中で落ちて一時ファイルが残っても一覧には出ない。
@@ -44,5 +45,5 @@ func writeFileAtomic(path string, data []byte, perm os.FileMode) (err error) {
 	if err = f.Close(); err != nil {
 		return err
 	}
-	return os.Rename(tmp, path)
+	return renameFile(tmp, path)
 }

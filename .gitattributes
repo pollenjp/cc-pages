@@ -1,0 +1,4 @@
+# 改行は LF にそろえる。GitHub Actions の Windows の runner は core.autocrlf が true で、
+# この指定が無いと checkout が CRLF にする。テストが読む testdata・skill の md、embed する
+# HTML・CSS・JS を、どの OS の checkout でも同じ中身にする。
+* text=auto eol=lf

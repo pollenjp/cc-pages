@@ -5,6 +5,8 @@ Claude Code の長い応答を HTML としてローカルに残し、web で読�
 
 ## 使い方
 
+Windows では Go を入れずに、Release の exe を使う (「Windows で使う」)。
+
     go build -o cc-pages .
     ln -s "$PWD/cc-pages" ~/bin/cc-pages
 
@@ -13,6 +15,10 @@ Claude Code の長い応答を HTML としてローカルに残し、web で読�
 
 `new` が返す `dir` に `index.html`（`<body>` の中身に相当するフラグメント）を書き、
 `url` をブラウザで開く。
+
+`cc-pages --version` (`cc-pages version`) は `cc-pages <版>` を 1 行で出す。Release の exe は
+tag の版 (`cc-pages v0.1.0`) を、git の clone で build したものは commit から作った版
+(`v0.0.0-<日時>-<commit の先頭>`。手元の変更があれば `+dirty` が付く) を出す。
 
     cc-pages status --session "$CLAUDE_CODE_SESSION_ID" \
       --now "調査が終わり案 A で合意" --next "spec を commit する"
@@ -106,8 +112,8 @@ skill は依頼の中身を見て自分で動く。明示して呼ぶときは `
     claude plugin marketplace update cc-pages
     claude plugin update cc-pages@cc-pages
 
-skill は main を追うので、binary も pull して build し直す。binary の方が古いと、skill は
-ページを作らずに答え、build し直すよう 1 行添える。
+skill は main を追うので、binary も pull して build し直す (Windows は新しい Release の exe に
+入れ替える)。binary の方が古いと、skill はページを作らずに答え、新しくするよう 1 行添える。
 
 skill は図を多めに描くよう指示している。図を描く skill を一緒に入れておくと、描ける図の
 種類が増える。PlantUML や draw.io で図を SVG に焼く skill、数値をグラフにする skill、
@@ -126,7 +132,52 @@ skill のファイルを開かないため。CI (`.github/workflows/plugin.yml`)
 
 CLI の flag・サブコマンドや fragment のクラスを変えるときは、同じ PR で skill も直す。
 `skill_test.go` が、skill のコマンド例の flag と「使えるクラス」の表を、CLI と CSS に
-突き合わせる。
+突き合わせる。skill が新しい flag を使い始めたら、Windows の利用者のために Release も出す
+(「リリース」)。出すまでは、Windows の skill はページを作らずに答える。
+
+## Windows で使う
+
+Windows では Go を入れずに、GitHub の [Release](https://github.com/pollenjp/cc-pages/releases)
+にある exe を使う。
+
+1. CPU に合う zip と、その `.sha256` を落とす。x64 の PC は `cc-pages-windows-amd64.zip`、
+   Arm の PC は `cc-pages-windows-arm64.zip`。zip の中は `cc-pages.exe` だけ
+2. PowerShell で SHA-256 を確かめる。`.sha256` は `<16 進>  <zip の名前>` の 1 行で、
+   合わなければ止まる
+
+       $zip = 'cc-pages-windows-amd64.zip'
+       $want = (Get-Content "$zip.sha256" -Raw).Split(' ')[0]
+       if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne $want) { throw "SHA-256 が合わない: $zip" }
+
+3. 展開して、置いたディレクトリを user の PATH に足す。PATH は新しく開いたターミナルから効く
+
+       $dir = "$env:LOCALAPPDATA\Programs\cc-pages"
+       Expand-Archive $zip -DestinationPath $dir -Force
+       $path = [Environment]::GetEnvironmentVariable('Path', 'User')
+       if (($path -split ';') -notcontains $dir) {
+           [Environment]::SetEnvironmentVariable('Path', "$path;$dir", 'User')
+       }
+
+4. `cc-pages --version` で版を確かめ、`cc-pages serve` で待ち受ける。serve は起こした
+   ターミナルを閉じると止まるので、ログオン時から動かすならタスク スケジューラなどに登録する
+
+設定ファイルとデータの置き場所は Linux と同じく、ホーム (`%USERPROFILE%`) の下になる
+(「設定」の `~` が `%USERPROFILE%`)。port を変えるなら
+`%USERPROFILE%\.config\cc-pages\config.toml` に `addr` を書く。
+
+    addr = "127.0.0.1:7777"
+
+データ root (`root`) のように Windows のパスを書くときは、一重引用符で囲む (TOML の
+二重引用符の中では `\` が escape になる)。
+
+    root = 'D:\cc-pages'
+
+新しい版を入れるときは、`cc-pages serve` を止めてから `cc-pages.exe` を置き換える
+(動いている exe は上書きできない)。Claude Code の plugin の入れ方は Linux と同じ
+(「Claude Code に使わせる」)。
+
+Windows ではまだ lock をしないので、同じ会話に `cc-pages link` が同時に来ると、片方の
+書き込みが消えうる。
 
 ## e2e
 
@@ -143,6 +194,25 @@ CI は公式の playwright image を使うので flake を必要としない
 (`.github/workflows/e2e.yml`)。撮った画像は PR に sticky コメントで貼られ、
 原寸と trace は artifact から取れる。
 
+## リリース
+
+Windows の exe は、`v*` の tag を push すると `.github/workflows/release.yml` が Linux から
+cross build して zip にし、Windows (x64 と Arm64) の runner で入れて動かしてから、下書きの
+Release に載せる。PR と main への push でも build と Windows での確かめまでを流すので、
+その run の artifact (`windows-dist`) の zip を Windows で手で試せる。
+
+1. `CHANGELOG.md` に `## <版> — <日付>` の節を足す PR を出し、merge する。Release の本文は
+   この節から作り、節が無いと下書きを作らずに止まる
+2. main の merge commit に `v<版>-rc.1` の tag を打って push する。pre-release の下書きが
+   できるので、asset (zip・`.sha256`・zip の中身・`--version`) を確かめる
+3. rc の下書きと tag を消す (`gh release delete v<版>-rc.1 --cleanup-tag --yes` と
+   `git tag -d v<版>-rc.1`)
+4. 同じ commit に `v<版>` の tag を打って push し、できた下書きを見てから公開する。公開した
+   版の zip は `https://github.com/pollenjp/cc-pages/releases/latest/download/<zip の名前>` で落とせる
+
+zip は `gh attestation verify <zip> -R pollenjp/cc-pages` で、この workflow が作ったものかを
+確かめられる。
+
 ## 設定
 
 | | 既定 | 上書き |
@@ -150,6 +220,8 @@ CI は公式の playwright image を使うので flake を必要としない
 | bind | `127.0.0.1:7777` | `CC_PAGES_ADDR` / `~/.config/cc-pages/config.toml` の `addr` |
 | データ root | `~/.local/share/cc-pages` | `CC_PAGES_ROOT` / 同 `root` |
 | skill がページを書く | 書く | `CC_PAGES_DISABLE` を設定すると書かない。skill だけが見る (binary は見ない) |
+
+`~` はホーム (Windows では `%USERPROFILE%`)。
 
 ## まだ無いもの
 

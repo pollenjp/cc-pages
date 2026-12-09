@@ -52,7 +52,11 @@ func (c *Cache) Scan(projectsDir string) map[string]Meta {
 		if err != nil || d.IsDir() || filepath.Ext(path) != ".jsonl" {
 			return nil //nolint:nilerr // 読めないものは飛ばす
 		}
-		fi, err := d.Info()
+		// 時刻と大きさは DirEntry.Info でなく os.Lstat で採る。Windows の列挙が返す値は
+		// 親ディレクトリの索引にある写しで、Claude Code が書いている最中の transcript では
+		// 古いままになりうる (FindFirstFile の文書の Remarks)。古い値を鍵にすると、
+		// 動いている会話の題や最後の時刻の変化を取りこぼす。Linux・macOS の Info も lstat。
+		fi, err := os.Lstat(path)
 		if err != nil {
 			return nil
 		}

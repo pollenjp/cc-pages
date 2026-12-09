@@ -1,0 +1,167 @@
+# Windows の exe を GitHub の Release で配る。
+#
+# v* の tag を push すると、Windows の cc-pages.exe を Linux から cross build して zip にし
+# (dist)、Windows の runner で入れて動かして確かめ (smoke)、下書きの Release に載せる
+# (release)。下書きは中身を見てから人が公開する。tag に "-" が入る版 (v0.1.0-rc.1 など) は
+# pre-release にするので、公開しても releases/latest にはならない。出し方は README の
+# 「リリース」。
+#
+# asset の名前と形は dotfiles の Windows の runner などが頼る。変えない
+# (作るのは .github/scripts/windows-dist.sh):
+#   cc-pages-windows-{amd64,arm64}.zip         直下に cc-pages.exe だけ
+#   cc-pages-windows-{amd64,arm64}.zip.sha256  `<sha256 の 16 進>  <zip の名前>` の 1 行
+#
+# PR と main への push でも dist と smoke を流す (release は流さない)。tag を打って初めて
+# 落ちると分かる、を減らす。その run の artifact (windows-dist) の zip は、Windows で手で
+# 試すのにも使える。
+name: release
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.event.pull_request.number || github.ref }}
+  # tag の run は途中で止めない
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # exe に埋める版。tag の push では tag そのもの、ほかは dev-<commit> (PR は PR の head の commit)
+  VERSION: ${{ github.ref_type == 'tag' && github.ref_name || format('dev-{0}', github.event.pull_request.head.sha || github.sha) }}
+
+jobs:
+  dist:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # 配る exe は mise.lock で固めた Go で build する。ほかの workflow が go.mod から読む
+      # go 1.24 は、もう直しの出ない系列なので使わない。
+      - name: Go の版 (mise.lock)
+        id: go
+        run: |
+          version=$(awk '/^\[\[tools\.go\]\]/ { in_go = 1; next } /^\[/ { in_go = 0 } in_go && $1 == "version" { gsub(/"/, "", $3); print $3; exit }' mise.lock)
+          if [[ ! ${version} =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::mise.lock から Go の版を読めない: '${version}'"
+            exit 1
+          fi
+          echo "version=${version}" >>"${GITHUB_OUTPUT}"
+
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: ${{ steps.go.outputs.version }}
+          # 配る exe の build に、ほかの run が書いた cache を混ぜない (依存は 1 つで、速さも変わらない)
+          cache: false
+
+      # tag の run では、その版の節が CHANGELOG.md に無ければここで止める (下書きを作らない)。
+      # ほかの run は、いちばん上の節で書き方だけを見る。
+      - name: Release の本文 (CHANGELOG.md)
+        run: |
+          if [[ ${GITHUB_REF_TYPE} == tag ]]; then
+            bash .github/scripts/release-notes.sh "${GITHUB_REF_NAME}"
+          else
+            bash .github/scripts/release-notes.sh
+          fi
+
+      - name: zip と .sha256 を作る
+        run: bash .github/scripts/windows-dist.sh "${VERSION}" dist
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-dist
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14
+
+  # Windows で zip を入れて動かす。arm64 は Arm の runner (public な repo で使える)。
+  smoke:
+    name: smoke (windows-${{ matrix.arch }})
+    needs: dist
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: windows-latest
+          - arch: arm64
+            runner: windows-11-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: windows-dist
+          path: dist
+
+      - name: zip を入れて動かす
+        shell: pwsh
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: ./.github/scripts/windows-smoke.ps1 -Zip "dist/cc-pages-windows-$env:ARCH.zip" -Version $env:VERSION
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: [dist, smoke]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # 下書きの Release を作る
+      id-token: write # attestation に署名する証明書を Sigstore から受ける
+      attestations: write # attestation を GitHub に残す
+      artifact-metadata: write # actions/attest が成果物の記録を作る
+    steps:
+      # download より先に置く (checkout はディレクトリの中を消す)
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: windows-dist
+          path: dist
+
+      - name: asset が約束の 4 つか確かめる
+        run: |
+          ls -l dist
+          expected=$'cc-pages-windows-amd64.zip\ncc-pages-windows-amd64.zip.sha256\ncc-pages-windows-arm64.zip\ncc-pages-windows-arm64.zip.sha256'
+          actual=$(cd dist && printf '%s\n' * | LC_ALL=C sort)
+          if [[ ${actual} != "${expected}" ]]; then
+            echo "::error::dist が約束の 4 つでない: ${actual//$'\n'/ }"
+            exit 1
+          fi
+          (cd dist && sha256sum -c ./*.sha256)
+
+      # gh attestation verify <zip> -R pollenjp/cc-pages で、この workflow が作った zip かを確かめられる
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: dist/*.zip
+
+      - name: 下書きの Release を作る
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          bash .github/scripts/release-notes.sh "${GITHUB_REF_NAME}" >"${RUNNER_TEMP}/notes.md"
+          # 流し直した run で、同じ tag の下書きを 2 つ作らない
+          if gh release view "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
+            echo "::error::${GITHUB_REF_NAME} の Release がもうある。作り直すなら、消してから流し直す"
+            exit 1
+          fi
+          prerelease=()
+          if [[ ${GITHUB_REF_NAME} == *-* ]]; then
+            prerelease=(--prerelease)
+          fi
+          gh release create "${GITHUB_REF_NAME}" dist/* --repo "${GITHUB_REPOSITORY}" \
+            --draft --verify-tag "${prerelease[@]}" \
+            --title "${GITHUB_REF_NAME}" --notes-file "${RUNNER_TEMP}/notes.md"
