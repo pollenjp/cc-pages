@@ -2,6 +2,7 @@ package store
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -377,4 +378,71 @@ func TestWriteSessionKeepsOldContentForOpenReaders(t *testing.T) {
 		t.Errorf("session.json 以外のファイルが残った: %d 個", len(ents))
 	}
 	checkPerm(t, filepath.Join(dir, SessionFileName), 0o600)
+}
+
+// TestReadSessionWhileReplaced は、session.json を置き換えている最中に読んでも、ReadSession が
+// 落ちないことを確かめる。
+//
+// session.json は link・new・status がそれぞれ書き直す (共通の lock は無い) ので、
+// findOrMakeSessionDir が読んでいる間にも置き換わる。Windows では、置き換えの一瞬に当たった
+// 読み手が開くのを断られることがある。findOrMakeSessionDir がそれを別の会話のディレクトリと
+// 取り違えると、会話のディレクトリが 2 つに割れる。
+func TestReadSessionWhileReplaced(t *testing.T) {
+	dir := t.TempDir()
+	const sid = "409bfd08-aaaa"
+	write := func(i int) error {
+		return WriteSession(dir, Session{
+			Schema: SchemaVersion, SessionID: sid, Dir: "d",
+			FirstSeen: fixedTime(), LastSeen: fixedTime().Add(time.Duration(i) * time.Second),
+		})
+	}
+	if err := write(0); err != nil {
+		t.Fatal(err)
+	}
+
+	// 裏で置き換え続ける
+	type result struct {
+		writes int
+		err    error
+	}
+	stop := make(chan struct{})
+	done := make(chan result, 1)
+	go func() {
+		n := 0
+		for {
+			select {
+			case <-stop:
+				done <- result{n, nil}
+				return
+			default:
+			}
+			n++
+			if err := write(n); err != nil {
+				done <- result{n, err}
+				return
+			}
+		}
+	}()
+
+	reads := 0
+	var readErr error
+	for deadline := time.Now().Add(500 * time.Millisecond); time.Now().Before(deadline); reads++ {
+		s, err := ReadSession(dir)
+		if err == nil && s.SessionID != sid {
+			err = errors.New("session_id = " + s.SessionID)
+		}
+		if err != nil {
+			readErr = err
+			break
+		}
+	}
+	close(stop)
+	r := <-done
+	if readErr != nil {
+		t.Fatalf("置き換えている最中の ReadSession が %d 回目で落ちた (置き換え %d 回): %v", reads+1, r.writes, readErr)
+	}
+	if r.err != nil {
+		t.Fatalf("WriteSession が %d 回目で落ちた: %v", r.writes, r.err)
+	}
+	t.Logf("読み %d 回・置き換え %d 回", reads, r.writes)
 }
