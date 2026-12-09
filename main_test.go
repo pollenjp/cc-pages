@@ -192,13 +192,22 @@ func TestOldBinaryErrorTexts(t *testing.T) {
 	})
 	t.Run("知らないサブコマンド", func(t *testing.T) {
 		// run は先に設定を読む。手元の ~/.config/cc-pages/config.toml に左右されないよう
-		// HOME を空のディレクトリに向ける。
-		t.Setenv("HOME", t.TempDir())
+		// ホームを空のディレクトリに向ける。
+		setHome(t, t.TempDir())
 		err := run([]string{"no-such-subcommand"})
 		if err == nil || !strings.Contains(err.Error(), "不明なサブコマンド") {
 			t.Errorf("err = %v, want \"不明なサブコマンド\" を含む", err)
 		}
 	})
+}
+
+// setHome は、このテストの間だけ os.UserHomeDir が dir を返すようにする。
+//
+// os.UserHomeDir は Linux・macOS では HOME を、Windows では USERPROFILE を読むので、両方を向ける。
+func setHome(t *testing.T, dir string) {
+	t.Helper()
+	t.Setenv("HOME", dir)
+	t.Setenv("USERPROFILE", dir)
 }
 
 // runLink は cmdLink を stdin を渡して打ち、stdout と stderr を返す。

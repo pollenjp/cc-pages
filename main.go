@@ -31,7 +31,12 @@ func main() {
 
 func run(args []string) error {
 	if len(args) == 0 {
-		return fmt.Errorf("サブコマンドが要る (new / serve / status / link)")
+		return fmt.Errorf("サブコマンドが要る (new / serve / status / link / version)")
+	}
+	// 版は設定を読む前に出す。設定ファイルが崩れていても、何が入っているかは確かめられるようにする。
+	switch args[0] {
+	case "version", "--version", "-version":
+		return cmdVersion(args[1:], os.Stdout)
 	}
 	cfg, err := loadConfig()
 	if err != nil {
