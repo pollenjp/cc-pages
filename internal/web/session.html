@@ -1,4 +1,7 @@
 {{define "body"}}
+{{/* data-live: 開いたタブが会話の変わり目を受けて読み直す (live.js)。data-version は
+     このページを描いたときの版。 */}}
+<div class="live" data-live="{{.Session.DirName}}" data-version="{{.Version}}" hidden><span class="live-state"></span></div>
 <h1>{{.Session.Title}}</h1>
 <div class="meta">
   <span>{{.Session.LastSeen.Format "2006-01-02 15:04"}}</span>
@@ -6,9 +9,11 @@
   {{if .Session.GitBranch}}<span>{{.Session.GitBranch}}</span>{{end}}
   {{if .Session.Cwd}}<span>{{.Session.Cwd}}</span>{{end}}
 </div>
+{{/* panel (cc-pages panel)。ハブの会話が毎ターン書き換える。状況板より前に置く。 */}}
+{{with .Panel}}{{template "panel" .}}{{end}}
 {{/* 状況板。cc-pages status が書いた now / next。片方が空ならその枠は出さない。
      status 自体が無いときは 1 行だけ出す。何も出さないと「無い」のか skill が
-     更新を忘れたのか分からない。 */}}
+     更新を忘れたのか分からない。panel があれば、その 1 行は出さない (panel が状況を出す)。 */}}
 {{with .Session.Status}}
 <section class="status">
   <div class="cols">
@@ -17,9 +22,9 @@
   </div>
   {{if not .UpdatedAt.IsZero}}<div class="meta"><span>更新 {{.UpdatedAt.Format "2006-01-02 15:04"}}</span></div>{{end}}
 </section>
-{{else}}
+{{else}}{{if not .Panel}}
 <p class="meta status-empty">状況はまだ書かれていません。</p>
-{{end}}
+{{end}}{{end}}
 <h2>ページ</h2>
 <ol>
 {{range .Session.Pages}}

@@ -6,6 +6,7 @@ package index
 
 import (
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -62,6 +63,14 @@ type SessionView struct {
 	Pages   []PageView
 	Links   []LinkView  // links.json の並び (足した順)
 	Status  *StatusView // 無ければ nil
+	// Panel は panel.json (cc-pages panel) の中身。無ければ nil。形は確かめていない
+	// (描く側が知らない形でも落ちずに出す)。
+	Panel map[string]any
+	// DirPath は会話のディレクトリの絶対パス (panel の図を配るのに使う)。
+	DirPath string
+	// Version は会話のトップページに出るもの (ページ・状況・リンク・panel) の版。
+	// どれかのファイルが変わると変わる。開いたタブが読み直すかを決めるのに使う。
+	Version string
 }
 
 // Index はメモリ上の索引。Replace と読み出しは並行に呼ばれる。
@@ -71,6 +80,76 @@ type Index struct {
 	byDir     map[string]SessionView // DirName で引く
 	bySession map[string]string      // session id → DirName。/s/<session_id>/ が引く
 	haystack  map[string]string      // DirName → 検索対象を連結した小文字の文字列
+
+	// subs は会話ごとの、版が変わったら知らせる先 (開いたタブの SSE)。
+	subMu sync.Mutex
+	subs  map[string]map[chan string]struct{}
+}
+
+// Subscribe は会話 dirName の版が変わったら、新しい版を ch に送るよう頼む。
+//
+// ch は 1 つ分の buffer を持ち、受け手が遅れたら古い知らせを捨てて新しい版に替える
+// (受け手が知りたいのは最新の版だけ)。cancel で頼みを外す。
+func (ix *Index) Subscribe(dirName string) (ch <-chan string, cancel func()) {
+	c := make(chan string, 1)
+	ix.subMu.Lock()
+	if ix.subs == nil {
+		ix.subs = map[string]map[chan string]struct{}{}
+	}
+	if ix.subs[dirName] == nil {
+		ix.subs[dirName] = map[chan string]struct{}{}
+	}
+	ix.subs[dirName][c] = struct{}{}
+	ix.subMu.Unlock()
+	return c, func() {
+		ix.subMu.Lock()
+		defer ix.subMu.Unlock()
+		delete(ix.subs[dirName], c)
+		if len(ix.subs[dirName]) == 0 {
+			delete(ix.subs, dirName)
+		}
+	}
+}
+
+// notify は版の変わった会話の受け手に新しい版を送る。待たない。
+func (ix *Index) notify(changed map[string]string) {
+	if len(changed) == 0 {
+		return
+	}
+	ix.subMu.Lock()
+	defer ix.subMu.Unlock()
+	for dir, v := range changed {
+		for c := range ix.subs[dir] {
+			select {
+			case c <- v:
+			default:
+				// 受け手が前の知らせをまだ読んでいない。捨てて新しい版に替える。
+				select {
+				case <-c:
+				default:
+				}
+				select {
+				case c <- v:
+				default:
+				}
+			}
+		}
+	}
+}
+
+// sessionVersion は会話のトップページに出るファイルの mtime と数から版を作る。
+//
+// 中身を読み比べず mtime で決めるのは、索引を作るたびに全部の会話の中身を指紋に
+// するのが重いため。走査が mtime で読み直すかを決めているのと同じ考え。
+func sessionVersion(e store.SessionEntry) string {
+	ts := []time.Time{e.ModTime, e.PageModTime, e.StatusModTime, e.LinksModTime, e.PanelModTime}
+	var b strings.Builder
+	for _, t := range ts {
+		b.WriteString(strconv.FormatInt(t.UnixNano(), 36))
+		b.WriteByte('.')
+	}
+	b.WriteString(strconv.Itoa(len(e.Pages)))
+	return b.String()
 }
 
 // New は空の索引を作る。
@@ -104,8 +183,27 @@ func (ix *Index) Replace(entries map[string]store.SessionEntry, meta map[string]
 	}
 
 	ix.mu.Lock()
-	defer ix.mu.Unlock()
+	changed := map[string]string{}
+	for dir, v := range byDir {
+		if old, ok := ix.byDir[dir]; !ok || old.Version != v.Version {
+			changed[dir] = v.Version
+		}
+	}
+	for dir := range ix.byDir {
+		if _, ok := byDir[dir]; !ok {
+			changed[dir] = "" // 消えた会話
+		}
+	}
 	ix.sessions, ix.byDir, ix.bySession, ix.haystack = views, byDir, bySession, hay
+	ix.mu.Unlock()
+	ix.notify(changed)
+}
+
+// Version は会話 dirName の今の版を返す。無ければ空。
+func (ix *Index) Version(dirName string) string {
+	ix.mu.RLock()
+	defer ix.mu.RUnlock()
+	return ix.byDir[dirName].Version
 }
 
 // buildView は 1 セッション分のビューを組み立てる。
@@ -126,6 +224,9 @@ func buildView(e store.SessionEntry, m transcript.Meta) SessionView {
 		LinkCount: len(e.Links),
 		Bytes:     e.Bytes,
 		LastSeen:  e.Session.LastSeen.Local(),
+		Panel:     e.Panel,
+		DirPath:   e.DirPath,
+		Version:   sessionVersion(e),
 	}
 	v.Started = earliest(v.Started, e.Session.FirstSeen)
 	for _, p := range e.Pages {

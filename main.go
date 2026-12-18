@@ -31,7 +31,7 @@ func main() {
 
 func run(args []string) error {
 	if len(args) == 0 {
-		return fmt.Errorf("サブコマンドが要る (new / serve / status / link / version)")
+		return fmt.Errorf("サブコマンドが要る (new / serve / status / link / panel / version)")
 	}
 	// 版は設定を読む前に出す。設定ファイルが崩れていても、何が入っているかは確かめられるようにする。
 	switch args[0] {
@@ -51,6 +51,8 @@ func run(args []string) error {
 		return cmdStatus(cfg, args[1:], os.Stdout)
 	case "link":
 		return cmdLink(cfg, args[1:], os.Stdin, os.Stdout, os.Stderr)
+	case "panel":
+		return cmdPanel(cfg, args[1:], os.Stdin, os.Stdout, os.Stderr)
 	default:
 		return fmt.Errorf("不明なサブコマンド: %s", args[0])
 	}
@@ -255,13 +257,18 @@ func cmdServe(cfg config.Config, args []string) error {
 	defer stop()
 	go r.Run(ctx, *every)
 
+	// touch (cc-pages new / 再読み込みボタン) は差分ではなく全走査。
+	// cc-pages link・panel の知らせはその会話だけを読み直す。
+	h := server.New(cfg, ix, r.RefreshAll, r.RefreshSession)
 	srv := &http.Server{
-		Addr: cfg.Addr,
-		// touch (cc-pages new / 再読み込みボタン) は差分ではなく全走査。
-		// cc-pages link の知らせはその会話だけを読み直す。
-		Handler:           server.New(cfg, ix, r.RefreshAll, r.RefreshSession).Handler(),
+		Addr:              cfg.Addr,
+		Handler:           h.Handler(),
 		ReadHeaderTimeout: 5 * time.Second,
+		// WriteTimeout は置かない。会話のトップページを開いたタブの SSE (/_/events/) は
+		// つないだままにする。
 	}
+	// SSE の接続は自分からは終わらないので、Shutdown のときに閉じる。
+	srv.RegisterOnShutdown(h.CloseStreams)
 	// done は shutdown goroutine が Shutdown まで完了したら閉じる。
 	//
 	// Shutdown を呼ぶと ListenAndServe は即座に ErrServerClosed を返す

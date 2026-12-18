@@ -1,6 +1,6 @@
 // 本文の画像の拡大 (overlay) と、画像だけを別タブで開く導線。
 //
-// 対象は <article> の中の <img> と、入れ子でない <svg>。ただし <a> に包まれて
+// 対象は <article> の中の <img> と、入れ子でない <svg> (会話のトップページの panel の図 .panel img も)。ただし <a> に包まれて
 // いるものは触らない — 書き手が自分でリンクにした意図の方が優先する。この 2 つの
 // 条件は style.css の cursor 指定と対になっているので、片方だけ変えないこと。
 //
@@ -34,7 +34,7 @@
   // hit はクリックされた節点から、拡大の対象になる画像を探す。無ければ null。
   function hit(node) {
     if (!node || !node.closest) return null;
-    var el = node.closest("article img, article svg");
+    var el = node.closest("article img, article svg, .panel img");
     if (!el) return null;
     // 書き手が既にリンクにしている画像はその意図を優先する
     if (el.closest("a")) return null;

@@ -141,3 +141,114 @@ dialog.lightbox::backdrop { background: rgba(0, 0, 0, .6); }
    そうならず、「原寸にしたのに縮んだまま」になる。 */
 .lightbox-media { background: var(--bg); cursor: zoom-in; flex: none; }
 dialog.lightbox[data-zoom="actual"] .lightbox-media { cursor: zoom-out; }
+/* 会話のトップページの panel の節 (panel.html。cc-pages panel の panel.json)。
+   ハブの会話が毎ターン書き換え、Orca の内部ブラウザなど狭いタブ (400px 前後) で横に
+   開いて読む。字は本文より一回り小さく、行は折り返して横にはみ出さない。札の色は
+   herdr-app の pjp-hub-panel の札の色の割り当てに合わせる。 */
+:root {
+  --chip-ok: #15803d; --chip-working: #b45309; --chip-accent: #2563eb; --chip-blocked: #cf222e;
+  --chip-merged: #8250df; --chip-muted: #6b6b6b;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --chip-ok: #3fb950; --chip-working: #e3b341; --chip-accent: #7aa2f7; --chip-blocked: #f85149;
+    --chip-merged: #bc8cff; --chip-muted: #9aa0a6;
+  }
+}
+.live { font-size: .75rem; color: var(--muted); text-align: right; margin-bottom: -.5rem; }
+.live .live-ok::before { content: "● "; color: var(--chip-ok); }
+.live .live-warn::before { content: "● "; color: var(--chip-working); }
+.panel { margin: 1rem 0 1.5rem; font-size: .92rem; overflow-wrap: anywhere; }
+.panel-head { display: flex; gap: .6rem; align-items: baseline; flex-wrap: wrap; margin-bottom: .4rem; }
+.panel-head h2 { margin: 0; font-size: 1.1rem; }
+.panel .psec {
+  border: 1px solid var(--line); border-radius: .5rem; background: var(--card);
+  padding: .3rem .8rem; margin: .5rem 0;
+}
+.panel .psec > summary { cursor: pointer; list-style-position: outside; margin-left: 1rem; }
+.panel .psec > summary h3 { display: inline; margin: 0; font-size: .95rem; }
+.panel .psec[open] > summary { margin-bottom: .3rem; }
+.panel .psec.done { opacity: .7; font-size: .85rem; padding-top: .15rem; padding-bottom: .15rem; }
+.panel .md p { margin: .3rem 0; }
+.panel .md ul, .panel .md ol { margin: .2rem 0; padding-left: 1.2rem; }
+.panel .md h4, .panel .md h5, .panel .md h6 { margin: .5rem 0 .2rem; font-size: .95rem; }
+.panel .md pre { font-size: .85rem; }
+.panel .mini { display: block; margin: .3rem 0; }
+.panel .mini img { display: block; width: 100%; max-width: 32rem; aspect-ratio: 5 / 2; object-fit: contain; }
+.panel .mini-ng, .panel .dim, .panel .hint { color: var(--muted); font-size: .82rem; }
+.panel .hint { margin: 0 0 .3rem; }
+.panel .desc { color: var(--muted); font-size: .85rem; }
+.panel .at { color: var(--muted); font-size: .78rem; margin-left: auto; padding-left: .6rem; white-space: nowrap; }
+.chip {
+  display: inline-block; font-size: .75rem; line-height: 1.4; padding: 0 .4rem; border-radius: .7rem;
+  border: 1px solid currentColor; color: var(--chip-muted); white-space: nowrap; vertical-align: baseline;
+}
+.chip.ok { color: var(--chip-ok); }
+.chip.working { color: var(--chip-working); }
+.chip.accent { color: var(--chip-accent); }
+.chip.blocked { color: var(--chip-blocked); }
+.chip.merged { color: var(--chip-merged); }
+.chip.dim { color: var(--muted); opacity: .7; }
+.chip.outline { color: var(--muted); border-style: dashed; }
+.panel .question { border-top: 1px solid var(--line); padding: .4rem 0; }
+.panel .question:first-of-type { border-top: 0; }
+.panel .options { margin: .2rem 0; padding-left: 1.2rem; }
+/* Q&A の項目・メモ */
+.panel details.qa { border: 1px solid var(--line); border-radius: .4rem; padding: .2rem .6rem; margin: .3rem 0; background: var(--bg); }
+.panel details.qa > summary { cursor: pointer; display: flex; align-items: baseline; }
+.panel details.qa > summary::before { content: "▸"; margin-right: .4rem; color: var(--muted); }
+.panel details.qa[open] > summary::before { content: "▾"; }
+.panel details.qa > summary::-webkit-details-marker { display: none; }
+.panel details.qa .q { font-weight: 600; }
+.panel .memo { border: 1px solid var(--line); border-radius: .4rem; padding: .3rem .6rem; margin: .3rem 0; background: var(--bg); }
+.panel .mhead { display: flex; align-items: baseline; }
+.panel .mval { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
+.panel .mval code { overflow-wrap: anywhere; }
+.panel button.copy { font-size: .72rem; padding: 0 .4rem; }
+.panel .mdetail > summary { cursor: pointer; color: var(--muted); font-size: .82rem; }
+/* 進み具合の木 (work)。字下げごとに左の縦の線を引く。 */
+.panel ul.tree { list-style: none; margin: 0; padding: 0; }
+.panel ul.tree ul.tree { padding-left: .9rem; margin-left: .35rem; border-left: 1px solid var(--line); }
+.panel li.row { margin: .25rem 0; }
+.panel li.row > details > summary { cursor: pointer; list-style: none; }
+.panel li.row > details > summary::-webkit-details-marker { display: none; }
+.panel li.row > details > summary::before { content: "▸"; color: var(--muted); margin-right: .3rem; }
+.panel li.row > details[open] > summary::before { content: "▾"; }
+.panel .rowhead-plain { padding-left: 1rem; }
+.panel .rowhead > * { margin-right: .25rem; }
+.panel .rid { font-family: ui-monospace, monospace; font-size: .85rem; }
+.panel .rtitle.strong { font-weight: 600; }
+.panel .rowbody { padding-left: 1rem; }
+.panel .note-line { color: var(--muted); font-size: .82rem; }
+.panel li.done, .panel .flow.done { opacity: .65; font-size: .85rem; }
+.panel .related-label { color: var(--muted); font-size: .8rem; border-top: 1px dashed var(--line); margin-top: .4rem; padding-top: .2rem; }
+.panel ol.steps { list-style: none; margin: .15rem 0; padding: 0; display: flex; flex-wrap: wrap; gap: .2rem; align-items: center; }
+.panel ol.steps li.step { font-size: .75rem; border: 1px solid var(--line); border-radius: .3rem; padding: 0 .35rem; color: var(--muted); }
+.panel ol.steps li.step + li.step::before { content: "›"; color: var(--muted); margin: 0 .25rem 0 -.45rem; position: relative; left: -.2rem; }
+.panel ol.steps li.step.s-done { color: var(--chip-ok); border-color: var(--chip-ok); opacity: .8; }
+.panel ol.steps li.step.s-active { color: var(--chip-working); border-color: var(--chip-working); font-weight: 600; }
+.panel ol.steps li.step.s-blocked { color: var(--chip-blocked); border-color: var(--chip-blocked); }
+.panel ol.steps li.step.mine { border-style: dashed; }
+.panel .flow { margin: .3rem 0; }
+.panel ul.rows { list-style: none; margin: 0; padding: 0; }
+.panel ul.rows > li { padding: .2rem 0; border-bottom: 1px solid var(--line); }
+.panel ul.rows > li > * { margin-right: .25rem; }
+/* 図。marks (点滅する枠・流れる点) は図と同じ大きさの SVG を上に重ねる。 */
+.panel figure.pimg { margin: .3rem 0; }
+.panel .pimg-box { position: relative; width: 100%; }
+.panel .pimg-box img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.panel .pimg-box svg.marks { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.panel figcaption { color: var(--muted); font-size: .82rem; }
+.panel pre.raw { font-size: .78rem; max-height: 20rem; }
+@media (prefers-reduced-motion: reduce) {
+  .panel svg.marks .moving { display: none; }
+}
+.panel img { cursor: zoom-in; }
+/* 狭いタブ (Orca の内部ブラウザを横に開いたとき) では、余白を詰める。 */
+@media (max-width: 30rem) {
+  .wrap { padding: 1rem .6rem 4rem; }
+  header.bar { padding: .4rem .6rem; gap: .5rem; }
+  header.bar input[type=search] { min-width: 8rem; }
+  .panel .psec { padding: .25rem .5rem; }
+  .panel ul.tree ul.tree { padding-left: .6rem; margin-left: .25rem; }
+}

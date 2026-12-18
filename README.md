@@ -68,7 +68,42 @@ label と group は最初に入ったものを残す。`at` を渡した件は�
 
 `/s/<session_id>/` は、session id から会話のトップページへ 302 で送る。会話のディレクトリ名
 (`<日付>-<session id の先頭>`) を知らなくても開けるので、status line などからのリンクに使う。
-まだ何も書いていない会話は 404 で「この会話のページ・リンクはまだありません」と出る。
+まだ何も書いていない会話は 404 で「この会話のページ・リンクはまだありません」と出し、5 秒ごとに
+読み直す (会話が書かれると、開いたままのタブがそのトップページへ移る)。
+
+    cc-pages panel --session "$CLAUDE_CODE_SESSION_ID" --file ./panel.json
+    cc-pages panel --session "$CLAUDE_CODE_SESSION_ID" --stdin --base-dir ./figs < panel.json
+    cc-pages panel --session "$CLAUDE_CODE_SESSION_ID" --clear
+
+`panel` は会話の panel を全置換で書き、会話のトップページの頭 (状況の前) に描く。形は
+herdr-app の mod `pjp-hub-panel` の `panel.json` と同じ (`version`・`title`・`updated`・
+`questions`・`sections`) で、cc-pages は読むだけで描く。herdr-app の無い所 (Orca のハブなど) で、
+会話のトップページをブラウザのタブで横に開いておき、ハブの会話が毎ターン書き換える使い方を
+想定している。
+
+- 描く節の type は `work` (チケット・進み具合・PR の木)・`qa`・`memo`・`markdown`・`image`
+  (`marks` の点滅する枠・流れる点・行き来する点・字も重ねる)・`flow`・`tickets`・`prs`。
+  `collapsed` か `done` の節は畳んで出す。知らない type の節は、題と中身の JSON を畳んで出す
+- 押して返す仕組み (問いの送信・段の `answer` と `choices`・節の ×) は持たない。問いは選択肢を
+  並べるだけで、段の answer はユーザーの番の印 (👤) とポインタを載せたときの字になる
+- markdown (markdown の節の `text`・問いの `body`・Q&A の `a`・メモの `detail`) は、段落・見出し・
+  箇条書き・コードの囲み・太字・取り消し線・code の span・リンクを描く。HTML は字のまま出し、
+  リンクにするのは http と https の URL だけ
+- 図 (image の節の `src` と、絵だけの行 `![説明](パス)` のミニ絵) はファイルのパスで書く。相対パスは
+  `--file` の panel.json のディレクトリ (`--stdin` では `--base-dir`、無ければ cwd) から読む。
+  `panel` が会話のディレクトリの `panel-media/` へ写し (svg・png・jpg・jpeg・gif・webp、16 MiB まで)、
+  panel.json の中のパスを写した先に書き換える。写せない図は理由を stderr に出し、panel は書く
+- 成功すると stdout の最後の行に会話のトップの URL (`/s/<session_id>/`) を出す。JSON が読めない・
+  オブジェクトでない・flag の誤りは、何も書かずに終了コード 1 (前の panel が残る)。`--clear` は
+  panel を消す
+- panel はセッション直下の `panel.json` と `panel-media/` に残る
+
+会話のトップページを開いたタブは、panel・状況・ページの一覧・リンクが変わると自分で読み直す。
+serve の `/_/events/<dir>` (Server-Sent Events) が会話の版を送り、ページの `live.js` が版の
+変わり目でページの中身だけを差し替える (スクロールの位置と、手で開け閉めした節を保つ)。
+`new`・`status`・`link`・`panel` は書いたら serve に知らせるので、すぐ変わる。手でファイルを
+書き換えたときは、定期走査 (既定 60 秒) か「再読み込み」で拾う。serve を上げ直すと、タブは
+つなぎ直して追いつく。
 
 `--mode standalone` を付けると `index.html` を完全な HTML 文書として扱い、
 ページの URL でそのまま返す（共通 CSS もナビも被せない）。その文書にだけ

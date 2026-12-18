@@ -50,6 +50,12 @@ type SessionEntry struct {
 	// cc-pages link は rename で書くのでセッションディレクトリの mtime も動くが、
 	// 手で直したとき (その場で上書き) にも取りこぼさないよう、これも見る。
 	LinksModTime time.Time
+
+	// Panel はセッション直下の panel.json (cc-pages panel が書いたもの)。無い / 壊れていれば nil。
+	Panel map[string]any
+
+	// PanelModTime は panel.json の mtime。無ければゼロ値。差分判定に使う。
+	PanelModTime time.Time
 }
 
 // Scan は sessionsDir を走査する。
@@ -83,7 +89,8 @@ func Scan(sessionsDir string, prev map[string]SessionEntry) (map[string]SessionE
 		if old, ok := prev[e.Name()]; ok && old.ModTime.Equal(fi.ModTime()) &&
 			!maxPageModTime(dirPath).After(old.PageModTime) &&
 			statusModTime(dirPath).Equal(old.StatusModTime) &&
-			linksModTime(dirPath).Equal(old.LinksModTime) {
+			linksModTime(dirPath).Equal(old.LinksModTime) &&
+			panelModTime(dirPath).Equal(old.PanelModTime) {
 			out[e.Name()] = old
 			continue
 		}
@@ -126,6 +133,13 @@ func readSession(dirPath, dirName string, modTime time.Time) SessionEntry {
 	entry.LinksModTime = linksModTime(dirPath)
 	if l, err := ReadLinks(dirPath); err == nil && len(l.Links) > 0 {
 		entry.Links = l.Links
+	}
+
+	// panel.json。ほかと同じく mtime を先に採り、壊れていれば黙って飛ばす
+	// (cc-pages panel は読めない JSON を書かないので、手で崩したときにしか起きない)。
+	entry.PanelModTime = panelModTime(dirPath)
+	if p, err := ReadPanel(dirPath); err == nil {
+		entry.Panel = p
 	}
 
 	ents, err := os.ReadDir(dirPath)

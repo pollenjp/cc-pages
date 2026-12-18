@@ -62,6 +62,12 @@ type pageData struct {
 	SessionURL   string
 	// Links は会話のトップページの「リンク」の節。リンクが無ければ nil。
 	Links *linkSection
+	// Panel は会話のトップページの panel の節。panel.json が無ければ nil。
+	Panel *panelView
+	// Version は会話のトップページを描いたときの版 (開いたタブが読み直すかを決める)。
+	Version string
+	// Refresh が正なら、その秒数ごとにページを読み直す (/s/ で会話がまだ無いとき)。
+	Refresh int
 }
 
 // toRow は索引のビューをテンプレート用の形に写す。
@@ -97,12 +103,15 @@ func humanBytes(n int64) string {
 }
 
 // templateFuncs はテンプレートから使える関数。
-var templateFuncs = template.FuncMap{"humanBytes": humanBytes}
+var templateFuncs = template.FuncMap{
+	"humanBytes": humanBytes,
+	"inc":        func(i int) int { return i + 1 },
+}
 
-// parseTemplate は layout と 1 つの body テンプレートを組み合わせて返す。
-func parseTemplate(bodyFile string) *template.Template {
+// parseTemplate は layout と body のテンプレート (と、それが使う部品) を組み合わせて返す。
+func parseTemplate(files ...string) *template.Template {
 	return template.Must(template.New("layout").Funcs(templateFuncs).
-		ParseFS(web.Templates, "layout.html", bodyFile))
+		ParseFS(web.Templates, append([]string{"layout.html"}, files...)...))
 }
 
 // hasIndexHTML はページディレクトリに index.html が書かれているかを返す。

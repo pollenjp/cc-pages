@@ -156,6 +156,8 @@ cc-pages status --session "$CLAUDE_CODE_SESSION_ID" \
 - ページを作らない往復でも、状況が動いたら打ってよい (方針転換・作業の完了)
 - 失敗しても回答は止めない。`new` と同じ退行規則で、`command -v cc-pages` が空なら
   手順 1 と同じく何もしない
+- top ページの頭には、ハブの会話が書く panel (`cc-pages panel`) が出ていることがある。この skill は
+  panel を書かない (形と書き方は `references/panel.md`)
 
 ### 4. stdout に短い箇条書きとリンクを返す
 

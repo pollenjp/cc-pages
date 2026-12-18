@@ -41,6 +41,8 @@ type Server struct {
 	sessionTmpl  *template.Template
 	pageTmpl     *template.Template
 	notFoundTmpl *template.Template
+
+	streams streams // 開いている SSE の接続 (events.go)
 }
 
 // New はサーバを組み立てる。
@@ -62,9 +64,10 @@ func New(cfg config.Config, ix *index.Index, refresh func(), refreshSession func
 		refresh:        refresh,
 		refreshSession: refreshSession,
 		listTmpl:       parseTemplate("list.html"),
-		sessionTmpl:    parseTemplate("session.html"),
+		sessionTmpl:    parseTemplate("session.html", "panel.html"),
 		pageTmpl:       parseTemplate("page.html"),
 		notFoundTmpl:   parseTemplate("notfound.html"),
+		streams:        streams{done: make(chan struct{})},
 	}
 }
 
@@ -74,10 +77,13 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /_/", http.StripPrefix("/_/", http.FileServerFS(web.Static)))
 	mux.HandleFunc("POST /_/touch", s.handleTouch)
 	mux.HandleFunc("POST /_/touch/{session}", s.handleTouchSession)
+	mux.HandleFunc("GET /_/events/{session}", s.handleEvents)
+	mux.HandleFunc("GET /_/version/{session}", s.handleVersion)
 	mux.HandleFunc("GET /{$}", s.handleList)
 	mux.HandleFunc("GET /s/{session}/{$}", s.handleSessionByID)
 	mux.HandleFunc("GET /s/{session}", s.handleSessionByID)
 	mux.HandleFunc("GET /p/{session}/{$}", s.handleSession)
+	mux.HandleFunc("GET /p/{session}/panel-media/{name}", s.handlePanelMedia)
 	mux.HandleFunc("GET /p/{session}/{page}/assets/{path...}", s.handleAsset)
 	mux.HandleFunc("GET /p/{session}/{page}/{$}", s.handlePage)
 	mux.HandleFunc("GET /p/{session}/{page}", s.handlePageLegacy)
@@ -145,6 +151,7 @@ func (s *Server) handleSession(w http.ResponseWriter, r *http.Request) {
 	row := toRow(v)
 	s.render(w, s.sessionTmpl, pageData{
 		Title: row.Title, Crumb: row.Title, Session: &row, Links: s.buildLinks(v),
+		Panel: buildPanel(v), Version: v.Version,
 	})
 }
 
@@ -182,7 +189,9 @@ func (s *Server) handleSessionByID(w http.ResponseWriter, r *http.Request) {
 
 // notFoundSession は /s/ で会話が見つからないときの 404 のページを出す。
 func (s *Server) notFoundSession(w http.ResponseWriter) {
-	s.renderStatus(w, s.notFoundTmpl, pageData{Title: "cc-pages"}, http.StatusNotFound)
+	// 開いたままのタブ (Orca の内部ブラウザなど) が、会話が書かれたら開けるように、
+	// 5 秒ごとに読み直す。
+	s.renderStatus(w, s.notFoundTmpl, pageData{Title: "cc-pages", Refresh: 5}, http.StatusNotFound)
 }
 
 // handlePage は 1 ページを出す。fragment は chrome で包み、standalone は
