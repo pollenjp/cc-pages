@@ -1,8 +1,7 @@
-# e2e テスト + PR へのスクリーンショット貼り付け。
+# e2e テスト。撮ったスクリーンショットと trace は actions の artifact に上げる。
 #
-# 雛形は pjp-e2e-screenshot-ci skill の assets/e2e.yml。
-# permissions / concurrency / fork の条件 / if: always() は理由があってその形なので、
-# 変える前に skill の references/mechanism.md を読むこと。
+# PR へのコメントと画像用ブランチはやめた (ほとんど見なくなったため)。
+# 見た目は run の画面の Artifacts から e2e-artifacts を落として確かめる。
 name: e2e
 
 # paths filter は付けていない。
@@ -19,8 +18,7 @@ on:
 permissions:
   contents: read
 
-# 同一 PR の連続 push では古い run を cancel する。CI 節約だけでなく、
-# スクショブランチと sticky コメントへの並行書き込みを塞ぐのが本命。
+# 同一 PR の連続 push では古い run を cancel する (CI の節約)。
 concurrency:
   group: e2e-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
@@ -33,9 +31,6 @@ jobs:
   e2e:
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    permissions:
-      contents: write # スクショブランチへの push
-      pull-requests: write # sticky コメントの upsert
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -88,8 +83,8 @@ jobs:
         if: failure()
         run: cat /tmp/cc-pages-serve.log || true
 
-      # スクショ / trace は artifact にも残す。sticky コメントは縮小画像なので、
-      # 原寸で見たいときと trace を開きたいときはこちらから取る。
+      # 失敗した run のスクショこそ見たいので always()。
+      # 保持は 14 日 (PR のレビューの間に見られれば足りる)。
       - name: スクリーンショット / trace を artifact に保存
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
@@ -100,32 +95,6 @@ jobs:
             tests/e2e/test-results/
           if-no-files-found: ignore
           retention-days: 14
-
-      # PR の sticky コメント 1 つに最新スクショを貼る。
-      #
-      # if の 3 条件はどれも外さないこと:
-      #   always()                   失敗した run のスクショこそ見たい
-      #   event_name == pull_request push では PR 番号が無い
-      #   head.repo.full_name == …   fork からの PR は token に write が無く、
-      #                              外すと fork PR が毎回赤くなる
-      - name: PR にスクリーンショットをコメント
-        if: >-
-          always() && github.event_name == 'pull_request' &&
-          github.event.pull_request.head.repo.full_name == github.repository
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-          SHOTS_DIR: tests/e2e/screenshots
-          SHOTS_TITLE: e2e スクリーンショット
-          SHOTS_SOURCE: e2e.yml
-          # 既定の 4 列 x 200px だと、1100x1380 の全画面スクショが潰れて
-          # 配色を判断できない。2 列にしてライト/ダークを横に並べる。
-          GRID_COLS: "2"
-          IMG_WIDTH: "420"
-        run: |
-          .github/scripts/pr-screenshots.sh \
-            "${{ github.event.pull_request.number }}" \
-            "${{ github.event.pull_request.head.sha }}" \
-            "${{ job.status }}"
 
       - name: 後片付け
         if: always()

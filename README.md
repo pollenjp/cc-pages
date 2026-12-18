@@ -192,8 +192,8 @@ Windows では Go を入れずに、GitHub の [Release](https://github.com/poll
 検査は通るのにスクリーンショットだけが豆腐になるので、devShell の外では止まる。
 
 CI は公式の playwright image を使うので flake を必要としない
-(`.github/workflows/e2e.yml`)。撮った画像は PR に sticky コメントで貼られ、
-原寸と trace は artifact から取れる。
+(`.github/workflows/e2e.yml`)。撮った画像と trace は、その run の画面の
+Artifacts にある `e2e-artifacts` から取れる (14 日で消える)。
 
 ## リリース
 
