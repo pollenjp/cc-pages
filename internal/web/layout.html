@@ -3,12 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+{{if .Refresh}}<meta http-equiv="refresh" content="{{.Refresh}}">{{end}}
 <title>{{.Title}}</title>
 <link rel="stylesheet" href="/_/style.css">
 <!-- 本文幅の記憶を最初の描画より前に反映する。defer / async にするとちらつく。 -->
 <script src="/_/width.js"></script>
 <!-- 画像の拡大。最初の描画より前に要る仕事が無いので defer でよい。 -->
 <script src="/_/lightbox.js" defer></script>
+<!-- 会話のトップページを、変わったら読み直す (SSE)。data-live の無いページでは何もしない。 -->
+<script src="/_/live.js" defer></script>
 </head>
 <body>
 <header class="bar">

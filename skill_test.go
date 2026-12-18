@@ -117,6 +117,7 @@ func knownFlagSets() map[string]*flag.FlagSet {
 	return map[string]*flag.FlagSet{
 		"new":    newFlags(&store.NewPageInput{}),
 		"status": statusFlags(&store.StatusInput{}),
+		"panel":  panelFlags(&panelArgs{}),
 		"serve":  nil,
 	}
 }

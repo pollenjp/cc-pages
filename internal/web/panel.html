@@ -1,0 +1,105 @@
+{{/* 会話のトップページの panel の節 (cc-pages panel の panel.json)。形の読み方は
+     internal/server/panel.go。押して返す仕組みは持たないので、問い・段は押せない見た目で出す。
+     details の data-key は、開いたタブが読み直したときに、ユーザーの開け閉めを戻す鍵 (live.js)。 */}}
+{{define "panel"}}
+<section class="panel" aria-label="panel">
+  <div class="panel-head">
+    <h2>{{if .Title}}{{.Title}}{{else}}panel{{end}}</h2>
+    {{if .Updated}}<span class="meta">更新 {{.Updated}}</span>{{end}}
+  </div>
+  {{with .Questions}}
+  <details class="psec questions" data-key="questions" open>
+    <summary><h3>問い ({{len .}})</h3></summary>
+    <p class="hint">答えはハブの端末へ打つ (ここからは送れない)。</p>
+    {{range $i, $q := .}}
+    <div class="question">
+      <div class="qhead"><span class="chip outline">{{if $q.Short}}{{$q.Short}}{{else}}Q{{inc $i}}{{end}}</span> <strong>{{$q.Title}}</strong></div>
+      {{if $q.Body}}<div class="md">{{$q.Body}}</div>{{end}}
+      {{with $q.Options}}<ul class="options">
+        {{range .}}<li title="{{.Answer}}">{{.Label}}{{if .Recommended}} <span class="chip accent">推奨</span>{{end}}{{if .Desc}} <span class="desc">— {{.Desc}}</span>{{end}}</li>
+        {{end}}</ul>{{end}}
+    </div>
+    {{end}}
+  </details>
+  {{end}}
+  {{range .Sections}}{{template "psection" .}}{{end}}
+</section>
+{{end}}
+
+{{define "psection"}}
+<details class="psec t-{{.Type}}{{if .Done}} done{{end}}" data-key="{{.Key}}"{{if .Open}} open{{end}}>
+  <summary><h3>{{if .Title}}{{.Title}}{{else}}({{.Type}}){{end}}{{if or (eq .Type "qa") (eq .Type "memo")}} ({{.Count}}){{end}}</h3></summary>
+  {{if eq .Type "markdown"}}<div class="md">{{.Text}}</div>
+  {{else if eq .Type "qa"}}
+    {{range .QA}}<details class="qa" data-key="{{.Key}}"{{if .Open}} open{{end}}>
+      <summary><span class="q">Q. {{.Q}}</span>{{if .At}}<span class="at">{{.At}}</span>{{end}}</summary>
+      <div class="md">{{if .A}}{{.A}}{{else}}<p class="dim">(まだ答えていない)</p>{{end}}</div>
+    </details>{{else}}<p class="dim">(項目はありません)</p>{{end}}
+  {{else if eq .Type "memo"}}
+    {{range .Memo}}<div class="memo">
+      <div class="mhead"><strong>{{.Label}}</strong>{{if .At}}<span class="at">{{.At}}</span>{{end}}</div>
+      {{if .Value}}<div class="mval">{{if .Href}}<a href="{{.Href}}" target="_blank" rel="noopener noreferrer">{{.Value}}</a>{{else}}<code>{{.Value}}</code>{{end}}
+        <button type="button" class="copy" data-copy="{{.Value}}">コピー</button></div>{{end}}
+      {{if .Detail}}<details class="mdetail" data-key="{{.Key}}"{{if .Open}} open{{end}}><summary>詳細</summary><div class="md">{{.Detail}}</div></details>{{end}}
+    </div>{{else}}<p class="dim">(項目はありません)</p>{{end}}
+  {{else if eq .Type "work"}}
+    {{if or .Work .Related}}<ul class="tree">
+      {{range .Work}}{{template "workrow" .}}{{end}}
+    </ul>
+    {{with .Related}}<div class="related-label">関連</div><ul class="tree related">
+      {{range .}}{{template "workrow" .}}{{end}}
+    </ul>{{end}}
+    {{else}}<p class="dim">(行はありません)</p>{{end}}
+  {{else if eq .Type "flow"}}
+    {{range .Flow}}<div class="flow{{if .Done}} done{{end}}">
+      <div class="fhead"><strong>{{.Label}}</strong>{{if .Sub}} <span class="desc">{{.Sub}}</span>{{end}}</div>
+      {{template "steps" .Steps}}
+    </div>{{else}}<p class="dim">(行はありません)</p>{{end}}
+  {{else if or (eq .Type "tickets") (eq .Type "prs")}}
+    {{if .Rows}}<ul class="rows">{{range .Rows}}<li class="{{if .Done}}done{{end}}">
+      <span class="rid">{{if .Href}}<a href="{{.Href}}" target="_blank" rel="noopener noreferrer">{{.ID}}</a>{{else}}{{.ID}}{{end}}</span>
+      {{range .Chips}}<span class="chip {{.Class}}">{{.Text}}</span>{{end}}
+      <span class="rtitle">{{if .Href}}<a href="{{.Href}}" target="_blank" rel="noopener noreferrer">{{.Title}}</a>{{else}}{{.Title}}{{end}}</span>
+      {{if .Note}}<div class="note-line">{{.Note}}</div>{{end}}
+    </li>{{end}}</ul>{{else}}<p class="dim">(行はありません)</p>{{end}}
+  {{else if eq .Type "image"}}{{with .Image}}
+    <figure class="pimg">
+      {{if .Src}}<div class="pimg-box" style="aspect-ratio: {{.Width}} / {{.Height}}; max-width: {{.Width}}px">
+        <img src="{{.Src}}" alt="{{.Caption}}" loading="lazy">{{.Marks}}
+      </div>{{else}}<p class="mini-ng">図を出せない: {{.Reason}}</p>{{end}}
+      {{if .Caption}}<figcaption>{{.Caption}}</figcaption>{{end}}
+    </figure>{{end}}
+  {{else}}
+    <p class="dim">この panel の節 (type「{{.Type}}」) は cc-pages ではまだ描けない。中身をそのまま出す。</p>
+    <pre class="raw">{{.Raw}}</pre>
+  {{end}}
+</details>
+{{end}}
+
+{{define "workrow"}}
+<li class="row k-{{.Kind}}{{if .Done}} done{{end}}">
+  {{if .Foldable}}<details data-key="{{.Key}}"{{if .Open}} open{{end}}><summary>{{template "rowhead" .}}</summary>
+    <div class="rowbody">
+      {{if .Steps}}{{template "steps" .Steps}}{{end}}
+      {{if .Note}}<div class="note-line">{{.Note}}</div>{{end}}
+      {{with .Children}}<ul class="tree">{{range .}}{{template "workrow" .}}{{end}}</ul>{{end}}
+    </div>
+  </details>
+  {{else}}<div class="rowhead-plain">{{template "rowhead" .}}</div>{{end}}
+</li>
+{{end}}
+
+{{define "rowhead"}}
+<span class="rowhead">
+  {{if .Source}}<span class="chip outline">{{.Source}}</span>{{end}}
+  {{if .ID}}<span class="rid">{{if .Href}}<a href="{{.Href}}" target="_blank" rel="noopener noreferrer">{{.ID}}</a>{{else}}{{.ID}}{{end}}</span>{{end}}
+  {{range .Chips}}<span class="chip {{.Class}}">{{.Text}}</span>{{end}}
+  <span class="rtitle{{if not .ID}} strong{{end}}">{{if .Href}}<a href="{{.Href}}" target="_blank" rel="noopener noreferrer">{{.Title}}</a>{{else}}{{.Title}}{{end}}</span>
+  {{if .Who}}<span class="chip outline who">{{.Who}}</span>{{end}}
+  {{if .PRCount}}<span class="desc">{{.PRCount}}</span>{{end}}
+</span>
+{{end}}
+
+{{define "steps"}}
+<ol class="steps">{{range .}}<li class="step s-{{.State}}{{if .Mine}} mine{{end}}"{{if .Answer}} title="{{.Answer}}"{{end}}>{{.Label}}{{if .Mine}} 👤{{end}}</li>{{end}}</ol>
+{{end}}

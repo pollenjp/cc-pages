@@ -299,3 +299,56 @@ func TestSessionByID(t *testing.T) {
 		}
 	}
 }
+
+// TestSubscribeNotifiesOnlyChangedSession は、索引を作り直したときに、版の変わった会話の
+// 受け手にだけ新しい版を送ることを確かめる。
+func TestSubscribeNotifiesOnlyChangedSession(t *testing.T) {
+	t0 := time.Date(2026, 12, 18, 15, 0, 0, 0, time.UTC)
+	a := store.SessionEntry{DirName: "20261218-aaaa", Session: store.Session{SessionID: "aaaa"}, ModTime: t0}
+	b := store.SessionEntry{DirName: "20261218-bbbb", Session: store.Session{SessionID: "bbbb"}, ModTime: t0}
+	ix := New()
+	ix.Replace(map[string]store.SessionEntry{a.DirName: a, b.DirName: b}, nil)
+	chA, cancelA := ix.Subscribe(a.DirName)
+	defer cancelA()
+	chB, cancelB := ix.Subscribe(b.DirName)
+	defer cancelB()
+
+	// 同じ中身で作り直しても知らせない
+	ix.Replace(map[string]store.SessionEntry{a.DirName: a, b.DirName: b}, nil)
+	select {
+	case v := <-chA:
+		t.Fatalf("変わっていないのに知らせた: %q", v)
+	default:
+	}
+
+	a.PanelModTime = t0.Add(time.Minute)
+	ix.Replace(map[string]store.SessionEntry{a.DirName: a, b.DirName: b}, nil)
+	select {
+	case v := <-chA:
+		if v == "" || v != ix.Version(a.DirName) {
+			t.Errorf("版 = %q, want %q", v, ix.Version(a.DirName))
+		}
+	default:
+		t.Fatal("panel が変わったのに知らせない")
+	}
+	select {
+	case v := <-chB:
+		t.Errorf("変わっていない会話に知らせた: %q", v)
+	default:
+	}
+
+	// 受け手が読まないうちに 2 回変わっても、詰まらずに最新の版だけが残る
+	a.StatusModTime = t0.Add(2 * time.Minute)
+	ix.Replace(map[string]store.SessionEntry{a.DirName: a, b.DirName: b}, nil)
+	a.LinksModTime = t0.Add(3 * time.Minute)
+	ix.Replace(map[string]store.SessionEntry{a.DirName: a, b.DirName: b}, nil)
+	if v := <-chA; v != ix.Version(a.DirName) {
+		t.Errorf("最新の版でない: %q", v)
+	}
+
+	// 消えた会話には空の版を送る
+	ix.Replace(map[string]store.SessionEntry{a.DirName: a}, nil)
+	if v := <-chB; v != "" {
+		t.Errorf("消えた会話の版 = %q, want 空", v)
+	}
+}
