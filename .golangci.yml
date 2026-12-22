@@ -1,0 +1,21 @@
+version: "2"
+
+linters:
+  default: none
+  enable:
+    - bodyclose
+    - errcheck
+    - errorlint
+    - govet
+    - ineffassign
+    - misspell
+    - nilerr
+    - staticcheck
+    - unused
+  exclusions:
+    presets:
+      - common-false-positives
+
+formatters:
+  enable:
+    - gofmt

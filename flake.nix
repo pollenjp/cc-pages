@@ -47,7 +47,7 @@
         {
           default = pkgs.mkShellNoCC {
             # Go は入れない。この repo の Go は mise.toml が pin しており
-            # (go = "1.27")、devShell 側にも Go を置くと PATH の先頭を奪って
+            # (go = "1.27.5")、devShell 側にも Go を置くと PATH の先頭を奪って
             # 版が食い違う。実際 `compile: version "go1.27.1" does not match
             # go tool version "go1.26.7"` で webServer が起動しなくなった。
             # ここが供給するのは「ブラウザ側に足りないもの」だけ。

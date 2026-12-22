@@ -325,7 +325,7 @@ func NotifySession(baseURL, dirName string) {
 	if err != nil {
 		return
 	}
-	defer conn.Close()
+	defer func() { _ = conn.Close() }()
 	_ = conn.SetWriteDeadline(time.Now().Add(100 * time.Millisecond))
 	_ = req.Write(conn)
 }

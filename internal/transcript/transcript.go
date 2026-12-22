@@ -58,7 +58,7 @@ func (c *Cache) Scan(projectsDir string) map[string]Meta {
 		// 動いている会話の題や最後の時刻の変化を取りこぼす。Linux・macOS の Info も lstat。
 		fi, err := os.Lstat(path)
 		if err != nil {
-			return nil
+			return nil //nolint:nilerr // 読めないものは飛ばす
 		}
 		seen[path] = true
 
@@ -115,7 +115,7 @@ func parseFile(path string) []Meta {
 	if err != nil {
 		return nil
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 
 	acc := map[string]*Meta{}
 	sc := bufio.NewScanner(f)

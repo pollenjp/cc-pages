@@ -3,4 +3,6 @@ lockfile = true
 minimum_release_age = "7d"
 
 [tools]
-go = "1.27"
+go = "1.27.5"
+golangci-lint = "2.16.0"
+"go:golang.org/x/vuln/cmd/govulncheck" = "1.11.0"

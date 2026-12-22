@@ -261,7 +261,7 @@ func TestCommandErrors(t *testing.T) {
 		want int // エラーの数
 	}{
 		{"実在する flag", skillCommand{Sub: "new", Flags: []string{"session", "summary", "tag"}}, 0},
-		{"綴りを誤った flag", skillCommand{Sub: "new", Flags: []string{"sumary"}}, 1},
+		{"綴りを誤った flag", skillCommand{Sub: "new", Flags: []string{"sumary"}}, 1}, //nolint:misspell // 綴り誤りのテストケース
 		{"status の flag を new に付けた", skillCommand{Sub: "new", Flags: []string{"now"}}, 1},
 		{"知らないサブコマンド", skillCommand{Sub: "open"}, 1},
 		{"サブコマンドが無い", skillCommand{}, 1},

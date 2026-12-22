@@ -332,7 +332,7 @@ func (s *Server) handleAsset(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	defer root.Close() // *os.Root はディレクトリの fd を握るので閉じ忘れないこと
+	defer func() { _ = root.Close() }() // *os.Root はディレクトリの fd を握るので閉じ忘れないこと
 	assets := root.FS()
 	// {path...} は "assets/" そのもの (末尾スラッシュ、その先が無い) だと空文字を
 	// 返す。io/fs はルート自身を "" ではなく "." で表す契約 (fs.ValidPath("") は

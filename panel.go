@@ -70,7 +70,7 @@ func cmdPanel(cfg config.Config, args []string, stdin io.Reader, stdout, stderr 
 	}
 
 	now := time.Now()
-	warn := func(s string) { fmt.Fprintln(stderr, "cc-pages panel:", s) }
+	warn := func(s string) { _, _ = fmt.Fprintln(stderr, "cc-pages panel:", s) }
 	var res store.PanelResult
 	if a.Clear {
 		var err error

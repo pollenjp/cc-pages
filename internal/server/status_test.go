@@ -48,7 +48,7 @@ func TestSessionPageShowsStatus(t *testing.T) {
 	}
 	// 並び: 現在の状況 → 次やること → ページ一覧
 	i, j, k := strings.Index(body, "現在の状況"), strings.Index(body, "次やること"), strings.Index(body, "<h2>ページ</h2>")
-	if !(i < j && j < k) {
+	if i >= j || j >= k {
 		t.Errorf("並びが違う: 現在の状況=%d 次やること=%d ページ=%d", i, j, k)
 	}
 	if strings.Contains(body, "状況はまだ書かれていません") {
