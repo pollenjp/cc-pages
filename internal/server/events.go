@@ -136,7 +136,7 @@ func (s *Server) handlePanelMedia(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	defer root.Close()
+	defer func() { _ = root.Close() }()
 	// 名前は中身の指紋を含み、同じ名前の中身は変わらない。
 	w.Header().Set("Cache-Control", "max-age=86400, immutable")
 	http.ServeFileFS(w, r, root.FS(), name)

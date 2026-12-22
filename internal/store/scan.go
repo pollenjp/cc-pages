@@ -231,7 +231,7 @@ func dirBytes(dir string) int64 {
 	var total int64
 	_ = filepath.WalkDir(dir, func(path string, d os.DirEntry, err error) error {
 		if err != nil || d.IsDir() {
-			return nil
+			return nil //nolint:nilerr // 読めないものは 0 扱いで飛ばす
 		}
 		if fi, err := os.Lstat(path); err == nil {
 			total += fi.Size()

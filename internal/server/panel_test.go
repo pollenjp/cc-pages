@@ -132,7 +132,7 @@ func TestSessionPageShowsPanel(t *testing.T) {
 		}
 	}
 	// panel は状況板・ページ一覧より前
-	if i, j := strings.Index(body, `<section class="panel"`), strings.Index(body, "<h2>ページ</h2>"); !(i >= 0 && i < j) {
+	if i, j := strings.Index(body, `<section class="panel"`), strings.Index(body, "<h2>ページ</h2>"); i < 0 || i >= j {
 		t.Errorf("panel がページ一覧より前に無い: panel=%d ページ=%d", i, j)
 	}
 	// 読み直しの口
@@ -197,7 +197,7 @@ func TestEventsSendVersionOnChange(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	if ct := resp.Header.Get("Content-Type"); !strings.HasPrefix(ct, "text/event-stream") {
 		t.Fatalf("Content-Type = %q", ct)
 	}
@@ -234,7 +234,7 @@ func TestEventsEndOnCloseStreams(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	done := make(chan struct{})
 	go func() {
 		_, _ = bufio.NewReader(resp.Body).ReadString(0) // 閉じるまで読む

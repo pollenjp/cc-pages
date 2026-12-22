@@ -9,7 +9,7 @@ import (
 // version は cc-pages の版。
 //
 // Release の build は -ldflags "-X main.version=<tag>" で tag (v0.1.0 など) を埋める
-// (.github/scripts/windows-dist.sh)。名前を変えると埋まらなくなり、Release の exe が
+// (go tool windows-dist)。名前を変えると埋まらなくなり、Release の exe が
 // tag の版を出さなくなる (release.yml の smoke が落ちる)。空のままの build は
 // versionString が Go の残した版から決める。
 var version string

@@ -198,7 +198,7 @@ func cmdLink(cfg config.Config, args []string, stdin io.Reader, stdout, stderr i
 	}
 
 	now := time.Now()
-	warn := func(s string) { fmt.Fprintln(stderr, "cc-pages link:", s) }
+	warn := func(s string) { _, _ = fmt.Fprintln(stderr, "cc-pages link:", s) }
 	var items []store.LinkInput
 	skipped := 0
 	if a.Stdin {

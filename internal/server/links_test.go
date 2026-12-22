@@ -72,7 +72,7 @@ func TestSessionPageShowsLinks(t *testing.T) {
 	indexOf(t, body, "<h2>リンク (5)</h2>")
 	// 組は、組の中で一番早い最初の時刻の順
 	ticket, pr, page := indexOf(t, body, "<h3>チケット</h3>"), indexOf(t, body, "<h3>PR</h3>"), indexOf(t, body, "<h3>cc-page</h3>")
-	if !(ticket < pr && pr < page) {
+	if ticket >= pr || pr >= page {
 		t.Errorf("組の並び: チケット=%d PR=%d cc-page=%d, want チケット → PR → cc-page", ticket, pr, page)
 	}
 	// 組の中は、最後の時刻の新しいものを上に (r#12 は 17:00、r#11 は 16:35)
